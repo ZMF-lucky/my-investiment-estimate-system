@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Standalone Cost Estimator</title>
+  <style>
+    body { font-family: "Segoe UI", Arial, sans-serif; background:#efefef; margin:0; color:#222; }
+    .wrap { max-width: 1180px; margin: 16px auto; padding: 12px 16px; }
+    .panel { background:#f7f7f7; border:1px solid #cfcfcf; padding:20px 22px 28px; }
+    .form-section { padding:6px 0 20px; border-top:1px solid #cfcfcf; }
+    .form-section:first-of-type { border-top:none; padding-top:0; }
+    .section-title { margin:0 0 18px; text-align:center; font-size:18px; font-weight:700; }
+    .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:14px 40px; padding:0 8px 0 4px; align-items:start; }
+    .row {
+      display:grid;
+      grid-template-columns: minmax(260px, 44%) minmax(180px, 1fr);
+      align-items:center;
+      gap:12px 18px;
+      font-size:14px;
+    }
+    .row span {
+      text-align:right;
+      white-space:normal;
+      line-height:1.35;
+      overflow-wrap:anywhere;
+      hyphens:auto;
+    }
+    .field-hint { display:block; margin-top:2px; font-size:12.5px; font-weight:normal; color:#555; }
+    .renovation-label { text-align:right; font-size:14px; line-height:1.3; white-space:normal; overflow-wrap:anywhere; }
+    .ren-row { display:grid; grid-template-columns: minmax(168px, 14%) repeat(5, minmax(0, 1fr)); gap:10px; margin-bottom:12px; align-items:center; padding:0 4px; }
+    .ren-row select { width:100%; min-width:0; }
+    input, select { height:30px; border:1px solid #cfcfcf; border-radius:2px; padding:4px 8px; background:linear-gradient(#fafafa,#ececec); font-size:14px; box-sizing:border-box; }
+    .grid2 .row input,
+    .grid2 .row select {
+      width: 220px;
+      min-width: 220px;
+      max-width: 220px;
+    }
+    button { height:30px; border:1px solid #bdbdbd; border-radius:2px; background:linear-gradient(#fbfbfb,#e2e2e2); cursor:pointer; padding:0 14px; font-size:13px; }
+    button:hover { background:linear-gradient(#fff,#dcdcdc); }
+    .result-input-row { display:flex; align-items:center; gap:10px; padding:0 0 14px; flex-wrap:wrap; }
+    .threshold-wrap { display:flex; align-items:center; gap:8px; }
+    .result { margin-top:0; padding-top:0; }
+    .result-board { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; margin-top:8px; }
+    .result-left { flex:1; min-width:0; }
+    .similar-cases-line {
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      gap:8px 12px;
+      justify-content:flex-start;
+      width:100%;
+    }
+    .similar-cases-label { font-size:14px; text-align:left; white-space:nowrap; }
+    .similar-cases-out { flex:1; min-width:180px; max-width:420px; text-align:left; }
+    .result-right { width:320px; display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
+    .result-field { display:grid; grid-template-columns: minmax(200px, 40%) minmax(0,1fr); align-items:center; gap:12px 16px; margin-bottom:12px; width:100%; }
+    .result-field span { text-align:right; font-size:14px; white-space:normal; line-height:1.35; overflow-wrap:anywhere; }
+    .output-box { min-height:30px; padding:6px 8px; border:1px solid #cfcfcf; background:#fff; font-size:14px; line-height:1.3; width:100%; }
+    .message { margin-bottom:12px; padding:8px 10px; border:1px solid #d5aaaa; background:#fff2f2; color:#9b1c1c; font-size:13px; }
+    .detail-output { margin-top:16px; display:none; }
+    .detail-output h3 { margin:14px 0 8px; font-size:15px; font-weight:700; color:#222; }
+    table.data-table { width:100%; border-collapse:collapse; margin-top:6px; margin-bottom:4px; background:#fff; font-size:13px; }
+    table.data-table th, table.data-table td { border:1px solid #d6d6d6; padding:8px 6px; text-align:left; }
+    table.data-table th { background:#efefef; white-space:normal; line-height:1.25; }
+    table.data-table td { vertical-align:middle; }
+    #quantizedTable th { min-width:72px; }
+    @media (max-width: 900px) {
+      .result-board { flex-direction:column; }
+      .result-right { width:100%; align-items:stretch; }
+      .grid2 { grid-template-columns: 1fr; gap:12px 0; }
+      .row { grid-template-columns: 1fr; gap:6px 0; }
+      .row span { text-align:left; }
+      .grid2 .row input,
+      .grid2 .row select {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+    <form id="form">
+      <section class="form-section">
+      <h2 class="section-title">Urban Renewal Investment Estimation System</h2>
+      <div class="grid2">
+        <label class="row"><span>Building Age (20–70, years)</span><input type="number" id="buildingAge" required min="20" max="70" step="0.1"></label>
+        <label class="row"><span>Regional Economic Level<span class="field-hint">(10k CNY / person)</span></span><input type="number" id="regionalEconomy" required min="0" max="35" step="0.01"></label>
+        <label class="row"><span>Building Area (m²)</span><input type="number" id="buildingArea" required min="0" step="0.01"></label>
+        <label class="row"><span>Historical Building Ratio (%)</span><input type="number" id="historicalRatio" required min="0" max="100"></label>
+        <label class="row"><span>Structural Form</span>
+          <select id="structureType" required>
+            <option value="">Please select</option>
+            <option value="1">Frame Structure</option>
+            <option value="2">Brick-Concrete Structure</option>
+            <option value="3">Brick Structure</option>
+            <option value="4">Brick-Wood Structure</option>
+            <option value="5">Wood Structure</option>
+          </select>
+        </label>
+        <label class="row"><span>Seismic Fortification Intensity</span>
+          <select id="seismicIntensity" required>
+            <option value="">Please select</option>
+            <option value="1">6 (0.05g)</option>
+            <option value="2">7 (0.10g)</option>
+            <option value="3">7 (0.15g)</option>
+            <option value="4">8 (0.20g)</option>
+            <option value="5">8 (0.30g)</option>
+          </select>
+        </label>
+      </div>
+      </section>
+
+      <section class="form-section">
+      <h2 class="section-title">Content of Project Renewal and Renovation</h2>
+      <div class="ren-row">
+        <div class="renovation-label">Basic Renovation</div>
+        <select class="basic"><option value="0">None</option><option value="1">Greening and Lighting</option></select>
+        <select class="basic"><option value="0">None</option><option value="2">Firefighting and Safety</option></select>
+        <select class="basic"><option value="0">None</option><option value="3">Road Renovation</option></select>
+        <select class="basic"><option value="0">None</option><option value="4">Water and Utility Networks</option></select>
+        <select class="basic"><option value="0">None</option><option value="5">Building Proper</option></select>
+      </div>
+      <div class="ren-row">
+        <div class="renovation-label">Improvement Renovation</div>
+        <select class="improve"><option value="0">None</option><option value="1">Accessibility Renovation</option></select>
+        <select class="improve"><option value="0">None</option><option value="2">Cultural and Recreational Facilities</option></select>
+        <select class="improve"><option value="0">None</option><option value="3">Community Services</option></select>
+        <select class="improve"><option value="0">None</option><option value="4">Parking Expansion</option></select>
+        <select class="improve"><option value="0">None</option><option value="5">Elevator Installation</option></select>
+      </div>
+      <div class="ren-row">
+        <div class="renovation-label">Upgrading Renovation</div>
+        <select class="upgrade"><option value="0">None</option><option value="1">Convenience Commerce</option></select>
+        <select class="upgrade"><option value="0">None</option><option value="2">Education and Teaching</option></select>
+        <select class="upgrade"><option value="0">None</option><option value="3">Elderly and Child Care</option></select>
+        <select class="upgrade"><option value="0">None</option><option value="4">Smart Community</option></select>
+        <select class="upgrade"><option value="0">None</option><option value="5">Operational Upgrade</option></select>
+      </div>
+      </section>
+
+      <section class="form-section">
+      <h2 class="section-title">Retrieval and Output Results</h2>
+      <div class="result-input-row">
+        <div class="threshold-wrap">
+          <label for="threshold">Similarity Threshold:</label>
+          <input type="number" id="threshold" value="85" min="0" max="100" step="0.001">
+        </div>
+        <button type="submit" name="action" value="confirm">Confirm</button>
+      </div>
+
+      <div class="result">
+        <div id="recommendation" style="display:none"></div>
+        <div class="result-board" id="resultBoard" style="display:none">
+          <div class="result-left">
+            <div class="similar-cases-line">
+              <span class="similar-cases-label">Similar Cases:</span>
+              <div class="output-box similar-cases-out" id="similarCaseOut">—</div>
+            </div>
+          </div>
+          <div class="result-right">
+            <button type="submit" name="action" value="output">Output</button>
+            <div class="result-field cost-field">
+              <span>Weighted mean unit cost (cases ≥ threshold)</span>
+              <div class="output-box cost-box" id="thresholdWeightedAvgOut">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-output" id="detailOutputWrap">
+          <h3>Quantized input values</h3>
+          <table class="data-table" id="quantizedTable">
+            <thead>
+              <tr>
+                <th>Building Age</th>
+                <th>Building Area</th>
+                <th>Structural Form</th>
+                <th>Basic Renovation</th>
+                <th>Improvement Renovation</th>
+                <th>Upgrading Renovation</th>
+                <th>Regional Economy</th>
+                <th>Historical Ratio</th>
+                <th>Seismic Intensity</th>
+              </tr>
+            </thead>
+            <tbody><tr id="quantizedRow"></tr></tbody>
+          </table>
+
+          <h3>Matched cases (similarity &amp; unit cost)</h3>
+          <table class="data-table" id="resultTable">
+            <thead>
+              <tr><th>Case ID</th><th>Similarity (%)</th><th>Unit Cost (CNY/m²)</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      </section>
+    </form>
+    </div>
+  </div>
+
+  <script>
+    const WEIGHTS = {
+      building_age_score: 13.445,
+      building_area_score: 16.17,
+      structure_type_score: 11.835,
+      basic_renovation_score: 12,
+      improvement_renovation_score: 11.63,
+      upgrade_renovation_score: 9.52,
+      regional_economy_score: 7,
+      historical_building_ratio_score: 12.675,
+      seismic_intensity_score: 5.725
+    };
+    const GREY_RHO = 0.5;
+    const INDICATOR_KEYS = [
+      "building_age_score",
+      "building_area_score",
+      "structure_type_score",
+      "basic_renovation_score",
+      "improvement_renovation_score",
+      "upgrade_renovation_score",
+      "regional_economy_score",
+      "historical_building_ratio_score",
+      "seismic_intensity_score"
+    ];
+    const CASES = [{"case_id":1,"building_age_score":2,"building_area_score":4,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":10,"upgrade_renovation_score":5,"regional_economy_score":3,"historical_building_ratio_score":1,"seismic_intensity_score":2,"unit_cost":401.33},{"case_id":2,"building_age_score":3,"building_area_score":1,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":15,"upgrade_renovation_score":10,"regional_economy_score":1,"historical_building_ratio_score":1,"seismic_intensity_score":1,"unit_cost":371.33},{"case_id":3,"building_age_score":5,"building_area_score":5,"structure_type_score":4,"basic_renovation_score":15,"improvement_renovation_score":12,"upgrade_renovation_score":5,"regional_economy_score":3,"historical_building_ratio_score":1,"seismic_intensity_score":2,"unit_cost":473},{"case_id":4,"building_age_score":3,"building_area_score":5,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":10,"upgrade_renovation_score":1,"regional_economy_score":3,"historical_building_ratio_score":1,"seismic_intensity_score":2,"unit_cost":413.5},{"case_id":5,"building_age_score":2,"building_area_score":1,"structure_type_score":2,"basic_renovation_score":8,"improvement_renovation_score":7,"upgrade_renovation_score":6,"regional_economy_score":2,"historical_building_ratio_score":1,"seismic_intensity_score":2,"unit_cost":405.7},{"case_id":6,"building_age_score":3,"building_area_score":5,"structure_type_score":2,"basic_renovation_score":11,"improvement_renovation_score":13,"upgrade_renovation_score":5,"regional_economy_score":4,"historical_building_ratio_score":1,"seismic_intensity_score":2,"unit_cost":506.8},{"case_id":7,"building_age_score":3,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":9,"improvement_renovation_score":6,"upgrade_renovation_score":3,"regional_economy_score":2,"historical_building_ratio_score":1,"seismic_intensity_score":1,"unit_cost":369.4},{"case_id":8,"building_age_score":2,"building_area_score":1,"structure_type_score":1,"basic_renovation_score":10,"improvement_renovation_score":5,"upgrade_renovation_score":3,"regional_economy_score":2,"historical_building_ratio_score":1,"seismic_intensity_score":3,"unit_cost":450.1},{"case_id":9,"building_age_score":2,"building_area_score":1,"structure_type_score":1,"basic_renovation_score":12,"improvement_renovation_score":15,"upgrade_renovation_score":5,"regional_economy_score":1,"historical_building_ratio_score":1,"seismic_intensity_score":1,"unit_cost":307.9},{"case_id":10,"building_age_score":2,"building_area_score":1,"structure_type_score":2,"basic_renovation_score":10,"improvement_renovation_score":3,"upgrade_renovation_score":3,"regional_economy_score":3,"historical_building_ratio_score":1,"seismic_intensity_score":1,"unit_cost":450.6},{"case_id":11,"building_age_score":5,"building_area_score":2,"structure_type_score":5,"basic_renovation_score":5,"improvement_renovation_score":9,"upgrade_renovation_score":3,"regional_economy_score":2,"historical_building_ratio_score":1,"seismic_intensity_score":1,"unit_cost":385.4},{"case_id":12,"building_age_score":5,"building_area_score":4,"structure_type_score":4,"basic_renovation_score":9,"improvement_renovation_score":10,"upgrade_renovation_score":5,"regional_economy_score":3,"historical_building_ratio_score":1,"seismic_intensity_score":2,"unit_cost":379.1},{"case_id":13,"building_age_score":3,"building_area_score":1,"structure_type_score":3,"basic_renovation_score":13,"improvement_renovation_score":6,"upgrade_renovation_score":5,"regional_economy_score":3,"historical_building_ratio_score":2,"seismic_intensity_score":2,"unit_cost":323.8},{"case_id":14,"building_age_score":4,"building_area_score":1,"structure_type_score":4,"basic_renovation_score":11,"improvement_renovation_score":15,"upgrade_renovation_score":5,"regional_economy_score":2,"historical_building_ratio_score":1,"seismic_intensity_score":1,"unit_cost":460.5},{"case_id":15,"building_age_score":3,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":15,"improvement_renovation_score":15,"upgrade_renovation_score":5,"regional_economy_score":3,"historical_building_ratio_score":1,"seismic_intensity_score":2,"unit_cost":503.1},{"case_id":16,"building_age_score":3,"building_area_score":2,"structure_type_score":2,"basic_renovation_score":15,"improvement_renovation_score":12,"upgrade_renovation_score":3,"regional_economy_score":3,"historical_building_ratio_score":2,"seismic_intensity_score":1,"unit_cost":513.8},{"case_id":17,"building_age_score":3,"building_area_score":1,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":6,"upgrade_renovation_score":5,"regional_economy_score":2,"historical_building_ratio_score":1,"seismic_intensity_score":1,"unit_cost":450.6},{"case_id":18,"building_age_score":2,"building_area_score":2,"structure_type_score":2,"basic_renovation_score":2,"improvement_renovation_score":8,"upgrade_renovation_score":10,"regional_economy_score":1,"historical_building_ratio_score":1,"seismic_intensity_score":1,"unit_cost":413.8},{"case_id":19,"building_age_score":2,"building_area_score":2,"structure_type_score":2,"basic_renovation_score":3,"improvement_renovation_score":6,"upgrade_renovation_score":7,"regional_economy_score":3,"historical_building_ratio_score":1,"seismic_intensity_score":1,"unit_cost":500.9},{"case_id":20,"building_age_score":2,"building_area_score":1,"structure_type_score":2,"basic_renovation_score":6,"improvement_renovation_score":4,"upgrade_renovation_score":7,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":3730.2},{"case_id":21,"building_age_score":4,"building_area_score":1,"structure_type_score":4,"basic_renovation_score":6,"improvement_renovation_score":6,"upgrade_renovation_score":5,"regional_economy_score":5,"historical_building_ratio_score":5,"seismic_intensity_score":1,"unit_cost":6525.6},{"case_id":22,"building_age_score":3,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":10,"upgrade_renovation_score":5,"regional_economy_score":4,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4514.6},{"case_id":23,"building_age_score":4,"building_area_score":1,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":4,"upgrade_renovation_score":5,"regional_economy_score":4,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4645.9},{"case_id":24,"building_age_score":3,"building_area_score":4,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":7,"upgrade_renovation_score":1,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4830.7},{"case_id":25,"building_age_score":3,"building_area_score":5,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":9,"upgrade_renovation_score":3,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4470.3},{"case_id":26,"building_age_score":3,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":7,"upgrade_renovation_score":6,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4468.9},{"case_id":27,"building_age_score":3,"building_area_score":1,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":4,"upgrade_renovation_score":1,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4457.9},{"case_id":28,"building_age_score":3,"building_area_score":2,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":7,"upgrade_renovation_score":15,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":5077.4},{"case_id":29,"building_age_score":2,"building_area_score":4,"structure_type_score":2,"basic_renovation_score":10,"improvement_renovation_score":3,"upgrade_renovation_score":3,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":3629.8},{"case_id":30,"building_age_score":3,"building_area_score":4,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":8,"upgrade_renovation_score":1,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":3850.9},{"case_id":31,"building_age_score":4,"building_area_score":2,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":8,"upgrade_renovation_score":1,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4265.3},{"case_id":32,"building_age_score":3,"building_area_score":1,"structure_type_score":2,"basic_renovation_score":15,"improvement_renovation_score":9,"upgrade_renovation_score":3,"regional_economy_score":1,"historical_building_ratio_score":5,"seismic_intensity_score":1,"unit_cost":2562.9},{"case_id":33,"building_age_score":3,"building_area_score":3,"structure_type_score":3,"basic_renovation_score":13,"improvement_renovation_score":8,"upgrade_renovation_score":4,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4698.6},{"case_id":34,"building_age_score":2,"building_area_score":5,"structure_type_score":1,"basic_renovation_score":13,"improvement_renovation_score":7,"upgrade_renovation_score":1,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":1,"unit_cost":3600},{"case_id":35,"building_age_score":3,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":15,"improvement_renovation_score":15,"upgrade_renovation_score":6,"regional_economy_score":1,"historical_building_ratio_score":5,"seismic_intensity_score":1,"unit_cost":3096},{"case_id":36,"building_age_score":2,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":15,"improvement_renovation_score":10,"upgrade_renovation_score":6,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":3675.02},{"case_id":37,"building_age_score":2,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":4,"upgrade_renovation_score":3,"regional_economy_score":1,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":3444.7},{"case_id":38,"building_age_score":3,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":12,"improvement_renovation_score":7,"upgrade_renovation_score":6,"regional_economy_score":1,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":3719.6},{"case_id":39,"building_age_score":5,"building_area_score":3,"structure_type_score":4,"basic_renovation_score":15,"improvement_renovation_score":9,"upgrade_renovation_score":4,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":1,"unit_cost":3496.8},{"case_id":40,"building_age_score":3,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":9,"improvement_renovation_score":8,"upgrade_renovation_score":4,"regional_economy_score":1,"historical_building_ratio_score":5,"seismic_intensity_score":1,"unit_cost":3344.1},{"case_id":41,"building_age_score":2,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":10,"improvement_renovation_score":7,"upgrade_renovation_score":3,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4168.7},{"case_id":42,"building_age_score":4,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":7,"upgrade_renovation_score":3,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4768.8},{"case_id":43,"building_age_score":3,"building_area_score":5,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":4,"upgrade_renovation_score":6,"regional_economy_score":3,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4638.1},{"case_id":44,"building_age_score":3,"building_area_score":3,"structure_type_score":2,"basic_renovation_score":12,"improvement_renovation_score":4,"upgrade_renovation_score":6,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":3897.8},{"case_id":45,"building_age_score":3,"building_area_score":5,"structure_type_score":2,"basic_renovation_score":13,"improvement_renovation_score":7,"upgrade_renovation_score":4,"regional_economy_score":2,"historical_building_ratio_score":5,"seismic_intensity_score":2,"unit_cost":4035.9}];
+
+    function qAge(v) {
+      if (v < 20 || v > 70) throw new Error("Building age must be between 20 and 70 years.");
+      if (v <= 30) return 1;
+      if (v <= 40) return 2;
+      if (v <= 50) return 3;
+      if (v <= 60) return 4;
+      return 5;
+    }
+    function qArea(v) {
+      if (v < 50000) return 1;
+      if (v < 100000) return 2;
+      if (v < 500000) return 3;
+      if (v < 1000000) return 4;
+      return 5;
+    }
+    function qEconomy(v) {
+      if (v < 0 || v > 35) throw new Error("Regional economic level must be within 0 to 35 (10k CNY/person).");
+      if (v < 7) return 1;
+      if (v < 14) return 2;
+      if (v < 21) return 3;
+      if (v < 28) return 4;
+      return 5;
+    }
+    function qHistory(v) {
+      if (v < 0 || v > 100) throw new Error("Historical building ratio must be within 0 to 100.");
+      if (v >= 80) return 1;
+      if (v >= 60) return 2;
+      if (v >= 40) return 3;
+      if (v >= 20) return 4;
+      return 5;
+    }
+    function sumFromClass(cls) {
+      return Array.from(document.querySelectorAll("." + cls))
+        .reduce((acc, el) => acc + Number(el.value || 0), 0);
+    }
+    function calculateGreySimilarities(user, cases) {
+      const deltas = cases.map(c => {
+        const item = {};
+        for (const key of INDICATOR_KEYS) {
+          item[key] = Math.abs(Number(user[key]) - Number(c[key]));
+        }
+        return item;
+      });
+
+      let minDelta = Infinity;
+      let maxDelta = -Infinity;
+      for (const item of deltas) {
+        for (const key of INDICATOR_KEYS) {
+          const d = item[key];
+          if (d < minDelta) minDelta = d;
+          if (d > maxDelta) maxDelta = d;
+        }
+      }
+
+      const denominatorBase = GREY_RHO * maxDelta;
+      return cases.map((c, idx) => {
+        let weightedCorrelation = 0;
+        for (const key of INDICATOR_KEYS) {
+          const delta = deltas[idx][key];
+          let coefficient = 1;
+          if (maxDelta !== 0) {
+            coefficient = (minDelta + denominatorBase) / (delta + denominatorBase);
+          }
+          weightedCorrelation += (WEIGHTS[key] / 100) * coefficient;
+        }
+        return {
+          case_id: c.case_id,
+          unit_cost: c.unit_cost,
+          similarity: Number((weightedCorrelation * 100).toFixed(3))
+        };
+      });
+    }
+
+    document.getElementById("form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const recommendation = document.getElementById("recommendation");
+      const resultBoard = document.getElementById("resultBoard");
+      const detailOutputWrap = document.getElementById("detailOutputWrap");
+      const similarCaseOut = document.getElementById("similarCaseOut");
+      const thresholdWeightedAvgOut = document.getElementById("thresholdWeightedAvgOut");
+      const quantizedRow = document.getElementById("quantizedRow");
+      const tbody = document.querySelector("#resultTable tbody");
+
+      recommendation.style.display = "none";
+      recommendation.textContent = "";
+      recommendation.className = "message";
+      resultBoard.style.display = "none";
+      detailOutputWrap.style.display = "none";
+      similarCaseOut.textContent = "—";
+      thresholdWeightedAvgOut.textContent = "—";
+      quantizedRow.innerHTML = "";
+      tbody.innerHTML = "";
+
+      try {
+        const buildingAge = Number(document.getElementById("buildingAge").value);
+        const buildingArea = Number(document.getElementById("buildingArea").value);
+        const regionalEconomy = Number(document.getElementById("regionalEconomy").value);
+        const historicalRatio = Number(document.getElementById("historicalRatio").value);
+        const structureType = Number(document.getElementById("structureType").value);
+        const seismicIntensity = Number(document.getElementById("seismicIntensity").value);
+
+        let threshold = Number(document.getElementById("threshold").value);
+        if (threshold <= 1) threshold = threshold * 100;
+
+        const user = {
+          building_age_score: qAge(buildingAge),
+          building_area_score: qArea(buildingArea),
+          structure_type_score: structureType,
+          basic_renovation_score: sumFromClass("basic"),
+          improvement_renovation_score: sumFromClass("improve"),
+          upgrade_renovation_score: sumFromClass("upgrade"),
+          regional_economy_score: qEconomy(regionalEconomy),
+          historical_building_ratio_score: qHistory(historicalRatio),
+          seismic_intensity_score: seismicIntensity
+        };
+
+        quantizedRow.innerHTML = [
+          user.building_age_score,
+          user.building_area_score,
+          user.structure_type_score,
+          user.basic_renovation_score,
+          user.improvement_renovation_score,
+          user.upgrade_renovation_score,
+          user.regional_economy_score,
+          user.historical_building_ratio_score,
+          user.seismic_intensity_score
+        ].map(v => "<td>" + v + "</td>").join("");
+        detailOutputWrap.style.display = "block";
+
+        const candidateCases = historicalRatio >= 80
+          ? CASES.filter(c => c.case_id >= 1 && c.case_id <= 19)
+          : CASES.filter(c => c.case_id >= 20 && c.case_id <= 45);
+
+        const matched = calculateGreySimilarities(user, candidateCases)
+          .filter(c => c.similarity >= threshold)
+          .sort((a, b) => b.similarity - a.similarity || a.case_id - b.case_id);
+
+        if (!matched.length) {
+          resultBoard.style.display = "flex";
+          similarCaseOut.textContent = "—";
+          thresholdWeightedAvgOut.textContent = "—";
+          return;
+        }
+
+        for (const c of matched) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = "<td>" + c.case_id + "</td><td>" + c.similarity.toFixed(3) + "</td><td>" + Number(c.unit_cost).toFixed(2) + "</td>";
+          tbody.appendChild(tr);
+        }
+
+        const sumSim = matched.reduce((acc, c) => acc + c.similarity, 0);
+        const thresholdWeightedAvg =
+          sumSim > 0
+            ? matched.reduce((acc, c) => acc + c.similarity * Number(c.unit_cost), 0) / sumSim
+            : null;
+
+        resultBoard.style.display = "flex";
+        similarCaseOut.textContent = matched.map(c => c.case_id).join(", ");
+        thresholdWeightedAvgOut.textContent =
+          thresholdWeightedAvg != null
+            ? thresholdWeightedAvg.toFixed(2) + " CNY/m²"
+            : "—";
+      } catch (err) {
+        resultBoard.style.display = "none";
+        detailOutputWrap.style.display = "none";
+        recommendation.style.display = "block";
+        recommendation.textContent = String(err.message || err);
+      }
+    });
+  </script>
+</body>
+</html>
